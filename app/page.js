@@ -4,6 +4,7 @@ import { DemoButton } from '@/components/AccountForms';
 import Avatar from '@/components/Avatar';
 import { Logo } from '@/components/Header';
 import { Route } from '@/components/RouteLine';
+import { ThemeToggle } from '@/components/Theme';
 import { getUser } from '@/lib/auth';
 import { APP_NAME, SITE_URL } from '@/lib/config';
 
@@ -40,6 +41,7 @@ export default async function Home() {
     <>
       <header className="header">
         <Logo />
+        <ThemeToggle />
         <nav aria-label="Main"><Link href="/login">Log in</Link></nav>
       </header>
       <main className="home">

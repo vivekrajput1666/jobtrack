@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { LogInForm } from '@/components/AccountForms';
 import { Logo } from '@/components/Header';
+import { ThemeToggle } from '@/components/Theme';
 import { getUser } from '@/lib/auth';
 
 export const metadata = { title: 'Log in', robots: { index: false } };
@@ -11,7 +12,7 @@ export default async function LogIn() {
   if (user && !user.is_guest) redirect('/jobs');
   return (
     <main className="door">
-      <Logo />
+      <div className="title"><Logo /><ThemeToggle /></div>
       <h1>Log in</h1>
       <div className="panel"><LogInForm /></div>
       <p>New here? <Link href="/signup">Create a free account</Link></p>
