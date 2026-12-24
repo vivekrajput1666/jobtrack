@@ -1,0 +1,73 @@
+# Jobtrack
+
+An AI job application tracker for freshers. Every application moves along a line: Saved, Applied, Interview, Offer.
+
+- Paste a job post and the AI fills in the company, title, location and salary
+- Resume match score, missing skills and a practical step for each
+- Cover letters and interview questions written from your own resume
+- Follow-up reminders at the top of the list
+- PDF resume upload, CSV download, and a demo that needs no sign-up
+
+**Built with** Next.js 16 (React 19, server actions), Postgres, the Gemini API and plain CSS. JavaScript only.
+
+## Run it on your laptop
+
+You need [Node.js](https://nodejs.org) 20.9 or newer.
+
+On Windows, double-click `start.bat`. Or in a terminal:
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. No database setup is needed: data is kept in the `.data` folder.
+
+To turn the AI on, copy `.env.example` to `.env.local`, add a free key from https://aistudio.google.com/apikey after `GEMINI_API_KEY=`, and restart.
+
+## Put it online (free)
+
+1. **Database.** Create a project at https://neon.com and choose the Singapore region. Press Connect and copy the connection string.
+2. **AI key.** Create one at https://aistudio.google.com/apikey.
+3. **GitHub.** Open this folder in VS Code, go to Source Control and choose Publish to GitHub.
+4. **Vercel.** At https://vercel.com/new, import the repository. Before you press Deploy, add two environment variables: `DATABASE_URL` and `GEMINI_API_KEY`.
+5. **Check it.** Open `https://your-site.vercel.app/api/health`. It should say `{"database":true,"ai":true}`.
+
+The tables are created the first time the site opens.
+
+Keep both values secret: never put them in code or in a screenshot. `.gitignore` already keeps `.env.local` off GitHub.
+
+## Settings
+
+| Name | Needed | What it does |
+|---|---|---|
+| `DATABASE_URL` | Online | Postgres connection string |
+| `GEMINI_API_KEY` | For AI | Turns the AI features on |
+| `GEMINI_MODEL` | No | Model name, `gemini-3.8-flash` by default. If it is slow or busy, `gemini-3.5-flash-lite` is tried next. |
+| `AI_DAILY_LIMIT` | No | AI uses per person per day, 15 by default. The demo gets 3. |
+
+The app name, time zone and follow-up gap are in `lib/config.js`.
+
+## Good to know
+
+- **Free limits.** Google's free Gemini plan has per-minute and daily limits shared by everyone on your site. When they run out, people see a "try again" message.
+- **Resume privacy.** On the free Gemini plan, Google may use the text to improve its products. The resume and privacy pages say so. The paid plan does not do this.
+- **Forgotten passwords.** There is no reset email yet. Put `DATABASE_URL` in `.env.local` and run `npm run reset-password -- their@email.com`. It prints a temporary password.
+- **Vercel's free plan** is for personal, non-commercial projects.
+
+## How the code is laid out
+
+| Folder | What is in it |
+|---|---|
+| `app/` | Pages. `app/actions.js` holds everything that changes data. |
+| `components/` | Parts of the screen. `RouteLine.js` is the line with four stops. |
+| `lib/db.js`, `lib/schema.js` | Database connection and tables |
+| `lib/auth.js` | Passwords, sessions and rate limits |
+| `lib/ai.js` | Prompts, daily limits and checks on the AI's answers |
+
+## Security choices worth explaining in an interview
+
+- Passwords are hashed with scrypt. Only a hash of each session token is stored, and the cookie is HttpOnly.
+- Every query filters by the logged-in user, so nobody can open another person's job by guessing its address.
+- AI uses are counted in a single SQL statement, so parallel clicks cannot pass the limit. Failed calls are not counted.
+- Job posts are treated as untrusted text. The AI is told to ignore instructions in them, and its answers are checked before they are saved.

@@ -1,0 +1,44 @@
+import Link from 'next/link';
+import Header from '@/components/Header';
+import JobList from '@/components/JobList';
+import { requireUser } from '@/lib/auth';
+import { today } from '@/lib/config';
+import { getResume, listJobs } from '@/lib/jobs';
+
+export const metadata = { title: 'Jobs' };
+
+export default async function Jobs() {
+  const user = await requireUser();
+  const [jobs, resume] = await Promise.all([listJobs(user.id), getResume(user.id)]);
+  return (
+    <>
+      <Header user={user} />
+      <main className="page">
+        <div className="title"><h1>Your jobs</h1><Link className="button" href="/jobs/new">Add job</Link></div>
+        {!jobs.some((j) => j.score !== null) && (
+          <ol className="steps" aria-label="Getting started">
+            <li className={resume ? 'done' : ''}>
+              <h2>Add your resume</h2>
+              <p>{resume ? 'Done. You can change it any time.' : 'Upload a PDF or paste the text.'}</p>
+              {!resume && <Link href="/resume">Add resume</Link>}
+            </li>
+            <li className={jobs.length ? 'done' : ''}>
+              <h2>Add a job</h2>
+              <p>{jobs.length ? 'Done. Add every job you apply to.' : 'Paste a job post you like.'}</p>
+              {!jobs.length && <Link href="/jobs/new">Add job</Link>}
+            </li>
+            <li>
+              <h2>Check your match</h2>
+              <p>Open the job and press Check my match to see what your resume is missing.</p>
+            </li>
+          </ol>
+        )}
+        {jobs.length ? (
+          <JobList jobs={jobs} today={today()} />
+        ) : (
+          <p className="nothing">Your jobs will appear here.</p>
+        )}
+      </main>
+    </>
+  );
+}

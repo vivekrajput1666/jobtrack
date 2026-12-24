@@ -1,0 +1,29 @@
+{
+  "name": "jobtrack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI job application tracker for freshers",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "reset-password": "node --env-file=.env.local scripts/reset-password.mjs"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@google/genai": "^3.12.0",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3"
+  }
+}
