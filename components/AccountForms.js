@@ -1,5 +1,5 @@
 'use client';
-import { changePassword, deleteAccount, logIn, signUp, startDemo } from '@/app/actions';
+import { changePassword, deleteAccount, logIn, removeGmail, signUp, startDemo } from '@/app/actions';
 import Confirm from './Confirm';
 import { useAction, Message } from './useAction';
 
@@ -51,6 +51,16 @@ export function PasswordForm() {
       <Message result={result} />
       <div className="row"><button disabled={pending}>{pending ? 'Changing' : 'Change password'}</button></div>
     </form>
+  );
+}
+
+export function DisconnectGmail() {
+  const { run, pending, result } = useAction(removeGmail);
+  return (
+    <>
+      <button type="button" className="second" disabled={pending} onClick={() => run()}>{pending ? 'Disconnecting' : 'Disconnect Gmail'}</button>
+      <Message result={result} />
+    </>
   );
 }
 

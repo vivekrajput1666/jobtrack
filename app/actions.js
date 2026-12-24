@@ -6,6 +6,8 @@ import { allow, checkPassword, clientIp, endSession, getUser, hashPassword, requ
 import { AiError, aiUsesLeft, extractJob, interviewQuestions, matchResume, writeCoverLetter } from '@/lib/ai';
 import { FOLLOW_UP_DAYS, LIMITS, STOP_IDS, addDays, today } from '@/lib/config';
 import { one, query, transaction } from '@/lib/db';
+import { GmailError, disconnectGmail, getGmail } from '@/lib/gmail';
+import { checkInbox } from '@/lib/inbox';
 import { getJob, getResume } from '@/lib/jobs';
 import { SAMPLE_RESUME, sampleJobs } from '@/lib/sample';
 
@@ -114,6 +116,7 @@ export async function changePassword(form) {
 export async function deleteAccount() {
   const user = await requireUser();
   await endSession();
+  await disconnectGmail(user.id); // also cancels the access at Google
   await query('delete from users where id = $1', [user.id]); // jobs, resume and history go with it
   redirect('/');
 }
@@ -285,7 +288,7 @@ async function run(fn) {
   try {
     return await fn();
   } catch (err) {
-    if (err instanceof AiError) return { error: err.message };
+    if (err instanceof AiError || err instanceof GmailError) return { error: err.message };
     throw err;
   }
 }
@@ -295,6 +298,25 @@ export async function fillFromPost(description) {
   const post = String(description ?? '').trim().slice(0, LIMITS.description);
   if (post.length < 40) return { error: 'Paste the full job post first.' };
   return run(async () => ({ job: await extractJob(user, post), left: await aiUsesLeft(user) }));
+}
+
+// ---------- Gmail ----------
+
+export async function checkEmail() {
+  const user = await requireUser();
+  if (!(await getGmail(user.id))) return { error: 'Connect Gmail on the Account page first.' };
+  if (!(await allow(`inbox:${user.id}`, 40, 1440))) return { error: 'Your inbox was checked many times today. Try again tomorrow.' };
+  const answer = await run(() => checkInbox(user));
+  revalidatePath('/jobs', 'layout');
+  return answer;
+}
+
+export async function removeGmail() {
+  const user = await requireUser();
+  await disconnectGmail(user.id);
+  revalidatePath('/jobs', 'layout');
+  revalidatePath('/account');
+  return { ok: 'Gmail disconnected.' };
 }
 
 const AI_TASKS = {

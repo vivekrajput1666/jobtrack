@@ -1,20 +1,26 @@
 import Link from 'next/link';
 import Header from '@/components/Header';
+import InboxCheck from '@/components/InboxCheck';
 import JobList from '@/components/JobList';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/config';
+import { getGmail, gmailReady } from '@/lib/gmail';
 import { getResume, listJobs } from '@/lib/jobs';
 
 export const metadata = { title: 'Jobs' };
+export const maxDuration = 60; // checking the inbox waits for Gmail and the AI
 
 export default async function Jobs() {
   const user = await requireUser();
-  const [jobs, resume] = await Promise.all([listJobs(user.id), getResume(user.id)]);
+  const [jobs, resume, gmail] = await Promise.all([listJobs(user.id), getResume(user.id), getGmail(user.id)]);
   return (
     <>
       <Header user={user} />
       <main className="page">
         <div className="title"><h1>Your jobs</h1><Link className="button" href="/jobs/new">Add job</Link></div>
+        {gmailReady() && !user.is_guest && (
+          <InboxCheck address={gmail?.address} checkedAt={gmail?.checked_at ? new Date(gmail.checked_at).getTime() : null} />
+        )}
         {!jobs.some((j) => j.score !== null) && (
           <ol className="steps" aria-label="Getting started">
             <li className={resume ? 'done' : ''}>

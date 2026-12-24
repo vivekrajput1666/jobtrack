@@ -5,6 +5,7 @@ An AI job application tracker for freshers. Every application moves along a line
 - Paste a job post and the AI fills in the company, title, location and salary
 - Resume match score, missing skills and a practical step for each
 - Cover letters and interview questions written from your own resume
+- Optional Gmail connection: the AI finds emails about your applications and moves each job for you
 - Follow-up reminders at the top of the list
 - PDF resume upload, CSV download, and a demo that needs no sign-up
 
@@ -37,12 +38,26 @@ The tables are created the first time the site opens.
 
 Keep both values secret: never put them in code or in a screenshot. `.gitignore` already keeps `.env.local` off GitHub.
 
+## Connect Gmail (optional)
+
+1. At https://console.cloud.google.com, create a project. Search for **Gmail API** and press Enable.
+2. Open **Google Auth Platform** and press Get started. Enter an app name and your email, and choose **External**.
+3. Under **Audience**, add your own Gmail address as a test user.
+4. Under **Data Access**, add the scope `https://www.googleapis.com/auth/gmail.readonly`.
+5. Under **Clients**, create a client of type **Web application**. Add these authorised redirect URIs, with your own site address in the second:
+   - `http://localhost:3000/api/google/callback`
+   - `https://your-site.vercel.app/api/google/callback`
+6. Add the client ID and secret as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel, then redeploy.
+
+While the Google project is in Testing, only the test users you add (up to 100) can connect, and each connection lasts 7 days before it must be renewed. Opening it to everyone needs Google's review, which for reading Gmail can include a yearly security assessment.
+
 ## Settings
 
 | Name | Needed | What it does |
 |---|---|---|
 | `DATABASE_URL` | Online | Postgres connection string |
 | `GEMINI_API_KEY` | For AI | Turns the AI features on |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Gmail | Turn on Connect Gmail |
 | `GEMINI_MODEL` | No | Model name, `gemini-3.8-flash` by default. If it is slow or busy, `gemini-3.5-flash-lite` is tried next. |
 | `AI_DAILY_LIMIT` | No | AI uses per person per day, 15 by default. The demo gets 3. |
 
@@ -63,6 +78,7 @@ The app name, time zone and follow-up gap are in `lib/config.js`.
 | `components/` | Parts of the screen. `RouteLine.js` is the line with four stops. |
 | `lib/db.js`, `lib/schema.js` | Database connection and tables |
 | `lib/auth.js` | Passwords, sessions and rate limits |
+| `lib/gmail.js`, `lib/inbox.js` | Reading Gmail, and moving jobs from emails |
 | `lib/ai.js` | Prompts, daily limits and checks on the AI's answers |
 
 ## Security choices worth explaining in an interview

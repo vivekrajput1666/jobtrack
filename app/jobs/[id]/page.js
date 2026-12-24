@@ -47,7 +47,7 @@ export default async function JobPage({ params }) {
             <h2>History</h2>
             <ol className="history">
               {events.map((e) => (
-                <li key={e.id}><b>{eventName(e.kind)}</b><time>{eventDate.format(new Date(e.created_at))}</time></li>
+                <li key={e.id}><b>{eventName(e.kind)}</b>{e.detail && <span>From email: {e.detail}</span>}<time>{eventDate.format(new Date(e.created_at))}</time></li>
               ))}
             </ol>
           </section>
