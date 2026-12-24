@@ -61,7 +61,7 @@ While the Google project is in Testing, only the test users you add (up to 100) 
 | `GEMINI_MODEL` | No | Model name, `gemini-3.8-flash` by default. If it is slow or busy, `gemini-3.5-flash-lite` is tried next. |
 | `AI_DAILY_LIMIT` | No | AI uses per person per day, 15 by default. The demo gets 3. |
 
-The app name, time zone and follow-up gap are in `lib/config.js`.
+The app name, public address, time zone and follow-up gap are in `lib/config.js`. If you buy a domain, change `SITE_URL` there so Google sees the right address.
 
 ## Good to know
 

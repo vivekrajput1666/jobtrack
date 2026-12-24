@@ -4,7 +4,7 @@ import { SignUpForm } from '@/components/AccountForms';
 import { Logo } from '@/components/Header';
 import { getUser } from '@/lib/auth';
 
-export const metadata = { title: 'Create account' };
+export const metadata = { title: 'Create account', alternates: { canonical: '/signup' } };
 
 export default async function SignUp() {
   const user = await getUser();

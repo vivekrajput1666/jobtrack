@@ -5,12 +5,34 @@ import Avatar from '@/components/Avatar';
 import { Logo } from '@/components/Header';
 import { Route } from '@/components/RouteLine';
 import { getUser } from '@/lib/auth';
+import { APP_NAME, SITE_URL } from '@/lib/config';
+
+export const metadata = { alternates: { canonical: '/' } };
 
 const EXAMPLES = [
   { company: 'Neelgiri Software', title: 'Junior React Developer', status: 'interview' },
   { company: 'Kaveri Labs', title: 'Full Stack Intern', status: 'applied' },
   { company: 'Sona Studio', title: 'Frontend Developer', status: 'offer' },
 ];
+
+const QUESTIONS = [
+  [`Is ${APP_NAME} free?`, 'Yes. Tracking jobs is free, and each account gets a number of free AI uses every day.'],
+  ['What is a resume match score?', 'You add your resume and a job post. The AI compares them and gives a score from 0 to 100, with the skills the job asks for that your resume does not show.'],
+  ['Do I need work experience to use it?', 'No. It is made for freshers, so cover letters and interview questions use your projects and skills.'],
+  ['Can I try it without an account?', 'Yes. The demo opens with made-up jobs, and you do not have to sign up.'],
+];
+
+// Tells search engines what this site is.
+const ABOUT = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: APP_NAME,
+  url: SITE_URL,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Any',
+  description: 'Job application tracker for freshers with AI resume match, cover letters and follow-up reminders.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+};
 
 export default async function Home() {
   if (await getUser()) redirect('/jobs');
@@ -24,7 +46,7 @@ export default async function Home() {
         <section className="hero">
           <div className="pitch">
             <h1>Know where every application stands</h1>
-            <p>A free job tracker for freshers. Add each job once, then see what is moving, what needs a follow-up and what your resume is missing.</p>
+            <p>A free job application tracker for freshers. Add each job once, then see what is moving, what needs a follow-up and what your resume is missing.</p>
             <div className="row">
               <Link className="button" href="/signup">Create free account</Link>
               <DemoButton />
@@ -63,7 +85,17 @@ export default async function Home() {
             <p>Every application gets a follow-up date. When it arrives, the job moves to the top of your list.</p>
           </div>
         </section>
+
+        <section className="faq">
+          <h2>Common questions</h2>
+          <dl>
+            {QUESTIONS.map(([question, answer]) => (
+              <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>
+            ))}
+          </dl>
+        </section>
       </main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
       <footer className="footer"><Link href="/privacy">Privacy</Link></footer>
     </>
   );

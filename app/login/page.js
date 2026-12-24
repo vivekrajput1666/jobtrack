@@ -4,7 +4,7 @@ import { LogInForm } from '@/components/AccountForms';
 import { Logo } from '@/components/Header';
 import { getUser } from '@/lib/auth';
 
-export const metadata = { title: 'Log in' };
+export const metadata = { title: 'Log in', robots: { index: false } };
 
 export default async function LogIn() {
   const user = await getUser();

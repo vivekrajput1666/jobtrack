@@ -1,7 +1,7 @@
 import { Logo } from '@/components/Header';
 import { APP_NAME } from '@/lib/config';
 
-export const metadata = { title: 'Privacy' };
+export const metadata = { title: 'Privacy', alternates: { canonical: '/privacy' } };
 
 export default function Privacy() {
   return (
