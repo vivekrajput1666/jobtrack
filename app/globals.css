@@ -244,6 +244,8 @@ textarea { resize: vertical; }
 .questions details { border-bottom: 1px solid var(--line); }
 .questions summary { padding: 0.85rem 0; font-weight: 600; cursor: pointer; }
 .questions p { padding: 0 0 1rem 1.1rem; color: var(--soft); }
+.questions summary b { color: var(--brand-text); white-space: nowrap; }
+.field > .ask { font-size: 1.1875rem; line-height: 1.4; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.5rem; align-items: start; }
 .columns section { display: grid; gap: 1.25rem; }
 .history { list-style: none; padding: 0; }

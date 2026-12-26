@@ -6,11 +6,12 @@ import { after } from 'next/server';
 import {
   allow, checkPassword, cleanUp, clientIp, endSession, forgive, getUser, hashPassword, newEmailToken, requireUser, startSession, useEmailToken as takeEmailToken,
 } from '@/lib/auth';
-import { AiError, extractJob, interviewQuestions, matchResume, readApplicationEmail, writeCoverLetter } from '@/lib/ai';
+import { AiError, extractJob, interviewQuestions, matchResume, mockQuestions, readApplicationEmail, scoreInterview, writeCoverLetter } from '@/lib/ai';
 import { FOLLOW_UP_DAYS, LIMITS, STOP_IDS, addDays } from '@/lib/config';
 import { one, query, transaction } from '@/lib/db';
 import { GmailError, disconnectGmail, getGmail, gmailReady } from '@/lib/gmail';
 import { checkInbox, plain } from '@/lib/inbox';
+import { getInterview, listInterviews } from '@/lib/interviews';
 import { getJob, getResume, listJobs } from '@/lib/jobs';
 import { mailReady, sendReset, sendVerify } from '@/lib/mail';
 import { SAMPLE_RESUME, sampleJobs } from '@/lib/sample';
@@ -103,6 +104,7 @@ async function moveDemoWork(guestId, userId) {
          limit greatest(0, $3::int - (select count(*)::int from jobs where user_id = $2)))`,
       [guestId, userId, LIMITS.jobsPerUser],
     );
+    await db.query('update interviews i set user_id = $2 from jobs j where i.user_id = $1 and j.id = i.job_id and j.user_id = $2', [guestId, userId]);
     await db.query(
       `insert into resumes (user_id, body) select $2, body from resumes where user_id = $1 and body <> $3
        on conflict (user_id) do nothing`,
@@ -528,6 +530,62 @@ export async function runAi(id, task) {
     await AI_TASKS[task](user, resume.body, job);
     track(user.id, task);
     revalidatePath(`/jobs/${id}`);
+    return { ok: true };
+  });
+}
+
+// ---------- Mock interview ----------
+
+export async function startInterview(jobId) {
+  const user = await requireUser();
+  const job = await getJob(user.id, jobId);
+  if (!job) return { error: 'This job no longer exists.' };
+  if (job.description.length < 40) return { error: 'Add the job description to this job first.' };
+  const resume = await getResume(user.id);
+  if (!resume) return { error: 'Add your resume first.' };
+  const past = await listInterviews(user.id, job.id);
+  if (past.some((i) => !i.result)) {
+    revalidatePath(`/jobs/${job.id}/interview`);
+    return { error: 'You already have an interview open. Reload the page to continue it.' };
+  }
+  return run(async () => {
+    const asked = past.slice(0, 4).flatMap((i) => i.questions.map((q) => q.question));
+    const questions = await mockQuestions(user, resume.body, job, asked);
+    await query('insert into interviews (user_id, job_id, questions) values ($1, $2, $3::jsonb)', [user.id, job.id, JSON.stringify(questions)]);
+    track(user.id, 'mock interview');
+    revalidatePath(`/jobs/${job.id}/interview`);
+    return { ok: true };
+  });
+}
+
+const readAnswers = (answers, questions) =>
+  questions.map((_, i) => clean(Array.isArray(answers) && typeof answers[i] === 'string' ? answers[i] : '', LIMITS.answer));
+
+export async function saveAnswers(id, answers) {
+  const user = await requireUser();
+  const interview = await getInterview(user.id, id);
+  if (!interview || interview.result) return { error: 'This interview is no longer open.' };
+  if (await tooFast(user)) return SLOW_DOWN;
+  await query('update interviews set answers = $3::jsonb where user_id = $1 and id = $2 and result is null', [
+    user.id, interview.id, JSON.stringify(readAnswers(answers, interview.questions)),
+  ]);
+  return { ok: true };
+}
+
+export async function finishInterview(id, answers) {
+  const user = await requireUser();
+  const interview = await getInterview(user.id, id);
+  if (!interview || interview.result) return { error: 'This interview is no longer open.' };
+  const job = await getJob(user.id, interview.job_id);
+  const said = readAnswers(answers, interview.questions);
+  if (!said.some(Boolean)) return { error: 'Answer at least one question first.' };
+  // Saved before the AI runs, so a slow or failed AI never loses what was typed.
+  await query('update interviews set answers = $3::jsonb where user_id = $1 and id = $2 and result is null', [user.id, interview.id, JSON.stringify(said)]);
+  return run(async () => {
+    const result = await scoreInterview(user, job, interview.questions, said);
+    await query('update interviews set result = $3::jsonb where user_id = $1 and id = $2 and result is null', [user.id, interview.id, JSON.stringify(result)]);
+    track(user.id, 'finish interview');
+    revalidatePath(`/jobs/${job.id}/interview`);
     return { ok: true };
   });
 }

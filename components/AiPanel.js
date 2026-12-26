@@ -92,6 +92,7 @@ const TABS = [
   ['match', 'Resume match'],
   ['letter', 'Cover letter'],
   ['questions', 'Interview questions'],
+  ['mock', 'Mock interview'],
 ];
 
 export default function AiPanel({ job, aiReady, hasResume, left, stale }) {
@@ -134,6 +135,10 @@ export default function AiPanel({ job, aiReady, hasResume, left, stale }) {
               <p>Practise the questions this company is likely to ask you.</p>
             )}
             <RunButton key="q" jobId={job.id} task="questions" label="Get interview questions" again="Get new questions" done={Boolean(job.questions)} blocked={blocked} />
+        </div>
+        <div className="stack" hidden={tab !== 'mock'}>
+          <p>Answer 5 questions for this job in writing. You get a score, your weak areas and a stronger way to say it.</p>
+          <div className="row"><Link className="button" href={`/jobs/${job.id}/interview`}>Open the mock interview</Link></div>
         </div>
         {aiReady && <p className="hint">{left === 0 ? 'No AI uses left today.' : `${left} AI ${left === 1 ? 'use' : 'uses'} left today.`} AI can be wrong, so check what it says.</p>}
       </div>

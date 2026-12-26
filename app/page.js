@@ -89,6 +89,10 @@ export default async function Home() {
             <h2>Got an email? Paste it</h2>
             <p>The AI finds the company, the role and the stage. You check it, then save.</p>
           </div>
+          <div className="does-mock">
+            <h2>Practise the interview</h2>
+            <p>Answer questions made from the job and your resume. See your score, your weak areas and a stronger answer for each one.</p>
+          </div>
           <div className="does-follow">
             <h2>Never forget a follow-up</h2>
             <p>Every application gets a follow-up date. When it arrives, the job moves to the top of your list.</p>
