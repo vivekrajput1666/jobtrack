@@ -20,7 +20,7 @@ export default async function Jobs() {
       <Header user={user} />
       <main className="page">
         <div className="title"><h1>Your jobs</h1><Link className="button" href="/jobs/new">Add job</Link></div>
-        {gmailReady() && !user.is_guest && (
+        {gmailReady(user) && !user.is_guest && (
           <InboxCheck address={gmail?.address} checkedAt={gmail?.checked_at ? new Date(gmail.checked_at).getTime() : null} />
         )}
         {!jobs.some((j) => j.score !== null) && (

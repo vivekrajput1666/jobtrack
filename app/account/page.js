@@ -33,14 +33,14 @@ export default async function Account({ searchParams }) {
             <section className="panel"><h2>Your details</h2><ProfileForm name={user.name} email={user.email} /></section>
           </>
         )}
-        {!gmailReady() && gmail && (
+        {!gmailReady(user) && gmail && (
           <section className="panel" id="gmail">
             <h2>Gmail</h2>
             <p>Gmail is switched off for now, so your inbox is not being read. You can remove the saved connection to {gmail.address}.</p>
             <DisconnectGmail />
           </section>
         )}
-        {gmailReady() && !user.is_guest && (
+        {gmailReady(user) && !user.is_guest && (
           <section className="panel" id="gmail">
             <h2>Gmail</h2>
             {gmail ? (

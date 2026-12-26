@@ -14,7 +14,7 @@ export async function GET(request) {
 
   const user = await getUser();
   if (!user || user.is_guest) return go('/login');
-  if (!gmailReady()) return go('/account');
+  if (!gmailReady(user)) return go('/account');
   const expected = request.cookies.get(STATE_COOKIE)?.value;
   if (!expected || params.get('state') !== expected) return go('/account?gmail=failed#gmail');
   if (params.get('error') || !params.get('code')) return go('/account?gmail=denied#gmail');

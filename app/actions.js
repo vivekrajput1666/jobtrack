@@ -487,7 +487,7 @@ export async function sendFeedback(form) {
 
 export async function checkEmail() {
   const user = await requireUser();
-  if (!gmailReady()) return { error: 'Gmail is switched off for now.' };
+  if (!gmailReady(user)) return { error: 'Gmail is switched off for now.' };
   if (!(await getGmail(user.id))) return { error: 'Connect Gmail on the Account page first.' };
   if (!(await allow(`inbox:${user.id}`, 40, 1440))) return { error: 'Your inbox was checked many times today. Try again tomorrow.' };
   const answer = await run(() => checkInbox(user));

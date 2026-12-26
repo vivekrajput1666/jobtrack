@@ -55,7 +55,7 @@ A push to `main` deploys to production on Vercel (region sin1), so nothing half-
 
 ## Known limits
 
-- Gmail is off unless `GMAIL_ENABLED=true`. It is in Google's Testing mode: listed test users only, and access expires after 7 days.
+- Gmail is for the owner (`ADMIN_EMAIL`) only, unless `GMAIL_ENABLED=true` opens it to everyone. It is in Google's Testing mode: listed test users only, and access expires after 7 days.
 - Gmail is read when the Jobs page is open, 20 emails at a time. There is no background job.
 - Password reset needs `BREVO_API_KEY` and `EMAIL_FROM`. Confirming an email is asked for, not required.
 - Gemini's free plan has shared limits and may use the text sent to it.

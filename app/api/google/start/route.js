@@ -7,7 +7,7 @@ import { STATE_COOKIE, originOf } from '@/lib/origin';
 export async function GET(request) {
   const origin = originOf(request);
   const user = await getUser();
-  if (!user || user.is_guest || !gmailReady()) return NextResponse.redirect(`${origin}/account`);
+  if (!user || user.is_guest || !gmailReady(user)) return NextResponse.redirect(`${origin}/account`);
 
   const state = randomBytes(24).toString('base64url');
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');

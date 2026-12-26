@@ -43,9 +43,9 @@ The tables are created the first time the site opens.
 
 Keep both values secret: never put them in code or in a screenshot. `.gitignore` already keeps `.env.local` off GitHub.
 
-## Connect Gmail (switched off)
+## Connect Gmail (owner only)
 
-The code is there, but it stays off until `GMAIL_ENABLED=true`. Do not turn it on for the public before Google has reviewed the app.
+Only the account in `ADMIN_EMAIL` sees Connect Gmail. `GMAIL_ENABLED=true` shows it to everyone. Do not set that before Google has reviewed the app, because Google turns away people who are not on your test list.
 
 1. At https://console.cloud.google.com, create a project. Search for **Gmail API** and press Enable.
 2. Open **Google Auth Platform** and press Get started. Enter an app name and your email, and choose **External**.
@@ -66,7 +66,7 @@ While the Google project is in Testing, only the test users you add (up to 100) 
 | `GEMINI_API_KEY` | For AI | Turns the AI features on |
 | `BREVO_API_KEY`, `EMAIL_FROM` | For emails | Password reset and confirm-your-email messages |
 | `ADMIN_EMAIL` | For the admin page | The email of your own account. Once that email is confirmed, the account sees `/admin`. Everyone else gets "not found". |
-| `GMAIL_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Gmail | Turn on Connect Gmail |
+| `GMAIL_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Gmail | The ID and secret turn on Connect Gmail for the owner. `GMAIL_ENABLED=true` opens it to everyone. |
 | `GEMINI_MODEL` | No | Model name, `gemini-3.8-flash` by default. If it is slow or busy, `gemini-3.5-flash-lite` is tried next. |
 | `AI_DAILY_LIMIT` | No | AI uses per person per day, 15 by default. The demo gets 3. |
 | `AI_SITE_DAILY_LIMIT` | No | AI uses per day for the whole site, 500 by default. This protects your bill. |
