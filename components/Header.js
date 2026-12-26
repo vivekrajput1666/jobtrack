@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { APP_NAME } from '@/lib/config';
 import { logOut } from '@/app/actions';
+import { isAdmin } from '@/lib/admin';
 import NavLinks from './NavLinks';
 import { ThemeToggle } from './Theme';
 
@@ -22,7 +23,7 @@ export default function Header({ user }) {
     <>
       <header className="header">
         <Logo href="/jobs" />
-        <NavLinks />
+        <NavLinks admin={isAdmin(user)} />
         <ThemeToggle />
         <form action={logOut}>
           <button className="link">{user.is_guest ? 'Leave demo' : 'Log out'}</button>

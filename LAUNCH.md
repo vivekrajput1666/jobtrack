@@ -19,7 +19,7 @@ Things only you can do. Do the first part before you share the link.
 
 ## Every week
 
-- [ ] Run `npm run stats` (needs `DATABASE_URL` in `.env.local`). It shows signups, people who came back, features used and feedback.
+- [ ] Open `/admin` (needs `ADMIN_EMAIL` in Vercel). It shows signups, people who came back, features used and feedback.
 - [ ] Look at the Gemini cost in Google Cloud, and at errors in Vercel under Logs.
 
 ## Nice to have

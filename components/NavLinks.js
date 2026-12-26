@@ -8,11 +8,11 @@ const LINKS = [
   ['/account', 'Account'],
 ];
 
-export default function NavLinks() {
+export default function NavLinks({ admin }) {
   const path = usePathname();
   return (
     <nav aria-label="Main">
-      {LINKS.map(([href, label]) => (
+      {(admin ? [...LINKS, ['/admin', 'Admin']] : LINKS).map(([href, label]) => (
         <Link key={href} href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>
           {label}
         </Link>

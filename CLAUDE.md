@@ -30,6 +30,7 @@ A push to `main` deploys to production on Vercel (region sin1), so nothing half-
 - `lib/time.js`: `today()` and `timeZone()` for the person, from the `tz` cookie. Both are async.
 - `lib/text.js`: `clean`, `validDate`, `hideContacts`, `noTags`. Keep it free of imports so tests can load it.
 - `lib/mail.js`: password reset and confirm emails through Brevo. Printed in the terminal in development.
+- `lib/admin.js`, `app/admin/page.js`: the owner's read-only page. `isAdmin()` needs `ADMIN_EMAIL` and a confirmed email. Its queries cover everyone, so call them only after that check, and never return resumes, jobs or letters.
 - `lib/track.js`: first-party usage counts. Never record what people type.
 - `lib/interviews.js`, `components/MockInterview.js`: mock interviews.
 - `components/useAction.js`: how client components call actions and show messages.

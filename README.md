@@ -65,6 +65,7 @@ While the Google project is in Testing, only the test users you add (up to 100) 
 | `DATABASE_URL` | Online | Postgres connection string |
 | `GEMINI_API_KEY` | For AI | Turns the AI features on |
 | `BREVO_API_KEY`, `EMAIL_FROM` | For emails | Password reset and confirm-your-email messages |
+| `ADMIN_EMAIL` | For the admin page | The email of your own account. Once that email is confirmed, the account sees `/admin`. Everyone else gets "not found". |
 | `GMAIL_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Gmail | Turn on Connect Gmail |
 | `GEMINI_MODEL` | No | Model name, `gemini-3.8-flash` by default. If it is slow or busy, `gemini-3.5-flash-lite` is tried next. |
 | `AI_DAILY_LIMIT` | No | AI uses per person per day, 15 by default. The demo gets 3. |
@@ -76,7 +77,7 @@ The app name, public address, other limits and follow-up gap are in `lib/config.
 
 - **Free limits.** Google's free Gemini plan has per-minute and daily limits shared by everyone on your site. When they run out, people see a "try again" message.
 - **Resume privacy.** On the free Gemini plan, Google may use the text to improve its products. The resume and privacy pages say so. The paid plan does not do this.
-- **Numbers and feedback.** `npm run stats` shows signups, people who came back, features used and feedback. It needs `DATABASE_URL` in `.env.local`.
+- **Numbers and feedback.** Set `ADMIN_EMAIL` and open `/admin` to see accounts, features used and feedback. From a terminal, `npm run stats` shows signups, people who came back, features used and feedback. It needs `DATABASE_URL` in `.env.local`.
 - **Forgotten passwords.** People can reset their own once `BREVO_API_KEY` and `EMAIL_FROM` are set. Without them, put `DATABASE_URL` in `.env.local` and run `npm run reset-password -- their@email.com`. It prints a temporary password.
 - **Vercel's free plan** is for personal, non-commercial projects.
 
