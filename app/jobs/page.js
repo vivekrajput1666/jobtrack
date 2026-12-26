@@ -3,9 +3,10 @@ import Header from '@/components/Header';
 import InboxCheck from '@/components/InboxCheck';
 import JobList from '@/components/JobList';
 import { requireUser } from '@/lib/auth';
-import { today } from '@/lib/config';
 import { getGmail, gmailReady } from '@/lib/gmail';
 import { getResume, listJobs } from '@/lib/jobs';
+import { today } from '@/lib/time';
+import { track } from '@/lib/track';
 
 export const metadata = { title: 'Jobs' };
 export const maxDuration = 60; // checking the inbox waits for Gmail and the AI
@@ -13,6 +14,7 @@ export const maxDuration = 60; // checking the inbox waits for Gmail and the AI
 export default async function Jobs() {
   const user = await requireUser();
   const [jobs, resume, gmail] = await Promise.all([listJobs(user.id), getResume(user.id), getGmail(user.id)]);
+  track(user.id, 'visit');
   return (
     <>
       <Header user={user} />
@@ -40,7 +42,7 @@ export default async function Jobs() {
           </ol>
         )}
         {jobs.length ? (
-          <JobList jobs={jobs} today={today()} />
+          <JobList jobs={jobs} today={await today()} />
         ) : (
           <p className="nothing">Your jobs will appear here.</p>
         )}

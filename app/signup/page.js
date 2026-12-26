@@ -4,8 +4,9 @@ import { SignUpForm } from '@/components/AccountForms';
 import { Logo } from '@/components/Header';
 import { ThemeToggle } from '@/components/Theme';
 import { getUser } from '@/lib/auth';
+import { APP_NAME } from '@/lib/config';
 
-export const metadata = { title: 'Create account', alternates: { canonical: '/signup' } };
+export const metadata = { title: 'Create a free account', description: `Create a free ${APP_NAME} account to track job applications, check your resume match and write cover letters.`, alternates: { canonical: '/signup' } };
 
 export default async function SignUp() {
   const user = await getUser();

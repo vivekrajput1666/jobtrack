@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { APP_NAME, STOPS } from '@/lib/config';
 
 // The picture shown when someone shares the link on WhatsApp or LinkedIn.
-export const alt = `${APP_NAME}, a free job application tracker for freshers`;
+export const alt = `${APP_NAME}, a free job application tracker for students and fresh graduates`;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

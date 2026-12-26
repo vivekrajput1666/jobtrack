@@ -6,15 +6,17 @@ import { after } from 'next/server';
 import {
   allow, checkPassword, cleanUp, clientIp, endSession, forgive, getUser, hashPassword, newEmailToken, requireUser, startSession, useEmailToken as takeEmailToken,
 } from '@/lib/auth';
-import { AiError, aiUsesLeft, extractJob, interviewQuestions, matchResume, writeCoverLetter } from '@/lib/ai';
-import { FOLLOW_UP_DAYS, LIMITS, STOP_IDS, addDays, today } from '@/lib/config';
+import { AiError, extractJob, interviewQuestions, matchResume, readApplicationEmail, writeCoverLetter } from '@/lib/ai';
+import { FOLLOW_UP_DAYS, LIMITS, STOP_IDS, addDays } from '@/lib/config';
 import { one, query, transaction } from '@/lib/db';
 import { GmailError, disconnectGmail, getGmail, gmailReady } from '@/lib/gmail';
-import { checkInbox } from '@/lib/inbox';
-import { getJob, getResume } from '@/lib/jobs';
+import { checkInbox, plain } from '@/lib/inbox';
+import { getJob, getResume, listJobs } from '@/lib/jobs';
 import { mailReady, sendReset, sendVerify } from '@/lib/mail';
 import { SAMPLE_RESUME, sampleJobs } from '@/lib/sample';
 import { clean, validDate } from '@/lib/text';
+import { today } from '@/lib/time';
+import { count, track } from '@/lib/track';
 
 // Every function here can be called by anyone over the network, so each one
 // checks the login and the input itself. Problems come back as { error }.
@@ -65,6 +67,7 @@ export async function signUp(form) {
     throw err;
   }
   await startSession(id);
+  count(guest?.is_guest ? 'signup from demo' : 'signup');
   after(async () => {
     await sendVerifyLink(id, email);
     await cleanUp();
@@ -119,21 +122,23 @@ export async function startDemo() {
   if (!(await allow(`demo:${await clientIp()}`, 30, 60))) return { error: 'Too many demos from here. Create a free account instead.' };
 
   after(cleanUp);
+  const now = await today();
   const id = await transaction(async (db) => {
     const user = (await db.query("insert into users (name, is_guest) values ('Aarav Demo', true) returning id")).rows[0];
     await db.query('insert into resumes (user_id, body) values ($1, $2)', [user.id, SAMPLE_RESUME]);
-    for (const j of sampleJobs()) {
+    for (const j of sampleJobs(now)) {
       const job = (
         await db.query(
-          `insert into jobs (user_id, company, title, location, salary, description, notes, status, closed, applied_on, follow_up_on, match, is_sample)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true) returning id`,
-          [user.id, j.company, j.title, j.location, j.salary, j.description, j.notes, j.status, j.closed, j.applied_on, j.follow_up_on, j.match && JSON.stringify(j.match)],
+          `insert into jobs (user_id, company, title, location, salary, description, notes, status, closed, applied_on, follow_up_on, match, cover_letter, questions, is_sample)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true) returning id`,
+          [user.id, j.company, j.title, j.location, j.salary, j.description, j.notes, j.status, j.closed, j.applied_on, j.follow_up_on, j.match && JSON.stringify(j.match), j.cover_letter ?? '', j.questions ? JSON.stringify(j.questions) : null],
         )
       ).rows[0];
       await db.query('insert into events (job_id, kind) values ($1, $2)', [job.id, j.closed ? 'closed' : j.status]);
     }
     return user.id;
   });
+  count('demo');
   await startSession(id);
   redirect('/jobs');
 }
@@ -235,6 +240,7 @@ export async function deleteAccount(form) {
   }
   await disconnectGmail(user.id); // also cancels the access at Google
   await query('delete from users where id = $1', [user.id]); // jobs, resume, history and logins go with it
+  if (!user.is_guest) count('account deleted');
   await endSession();
   redirect('/');
 }
@@ -269,10 +275,13 @@ export async function addJob(form) {
   if (await tooFast(user)) return SLOW_DOWN;
   const { job, error } = readJob(form);
   if (error) return { error };
-  const status = STOP_IDS.includes(form.get('status')) ? form.get('status') : 'saved';
+  // A rejection email can be the first thing someone adds, so a new job may start closed.
+  const closed = form.get('status') === 'closed';
+  const status = closed ? 'applied' : STOP_IDS.includes(form.get('status')) ? form.get('status') : 'saved';
   if (status !== 'saved') {
-    job.applied_on ||= today();
-    job.follow_up_on ||= addDays(today(), FOLLOW_UP_DAYS);
+    const day = await today();
+    job.applied_on ||= day;
+    if (!closed) job.follow_up_on ||= addDays(day, FOLLOW_UP_DAYS);
   }
   const { count } = await one('select count(*)::int as count from jobs where user_id = $1', [user.id]);
   if (count >= LIMITS.jobsPerUser) return { error: `You can keep up to ${LIMITS.jobsPerUser} jobs. Delete some old ones first.` };
@@ -280,14 +289,15 @@ export async function addJob(form) {
   const id = await transaction(async (db) => {
     const row = (
       await db.query(
-        `insert into jobs (user_id, company, title, location, salary, url, description, notes, status, applied_on, follow_up_on)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-        [user.id, job.company, job.title, job.location, job.salary, job.url, job.description, job.notes, status, job.applied_on, job.follow_up_on],
+        `insert into jobs (user_id, company, title, location, salary, url, description, notes, status, applied_on, follow_up_on, closed)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+        [user.id, job.company, job.title, job.location, job.salary, job.url, job.description, job.notes, status, job.applied_on, job.follow_up_on, closed],
       )
     ).rows[0];
-    await db.query('insert into events (job_id, kind) values ($1, $2)', [row.id, status]);
+    await db.query('insert into events (job_id, kind) values ($1, $2)', [row.id, closed ? 'closed' : status]);
     return row.id;
   });
+  track(user.id, 'add job');
   revalidatePath('/jobs');
   redirect(`/jobs/${id}`);
 }
@@ -319,7 +329,7 @@ export async function moveJob(id, status) {
   if (await tooFast(user)) return SLOW_DOWN;
   if (job.status === status && !job.closed) return { ok: true };
 
-  const day = today();
+  const day = await today();
   const followUp = addDays(day, FOLLOW_UP_DAYS);
   // Moving back to Saved drops the automatic reminder, and leaving Saved again sets a new one.
   // A date the person chose stays.
@@ -359,7 +369,7 @@ export async function followedUp(id) {
   const job = await getJob(user.id, id);
   if (!job) return { error: 'This job no longer exists.' };
   if (await tooFast(user)) return SLOW_DOWN;
-  const next = addDays(today(), FOLLOW_UP_DAYS);
+  const next = addDays(await today(), FOLLOW_UP_DAYS);
   await query('update jobs set follow_up_on = $3 where user_id = $1 and id = $2', [user.id, id, next]);
   await query("insert into events (job_id, kind) values ($1, 'followed up')", [id]);
   revalidatePath('/jobs', 'layout');
@@ -386,6 +396,7 @@ export async function saveResume(form) {
      where resumes.body <> excluded.body`,
     [user.id, body],
   );
+  track(user.id, 'save resume');
   revalidatePath('/jobs', 'layout');
   return { ok: 'Resume saved.' };
 }
@@ -427,7 +438,47 @@ export async function fillFromPost(description) {
   const user = await requireUser();
   const post = clean(description, LIMITS.description);
   if (post.length < 40) return { error: 'Paste the full job post first.' };
-  return run(async () => ({ job: await extractJob(user, post), left: await aiUsesLeft(user) }));
+  return run(async () => {
+    const job = await extractJob(user, post);
+    track(user.id, 'fill in job');
+    revalidatePath('/jobs/new');
+    return { job };
+  });
+}
+
+// Finds what a pasted email says. It saves nothing: the person checks it first.
+export async function readEmail(email) {
+  const user = await requireUser();
+  const body = clean(email, LIMITS.description);
+  if (body.length < 40) return { error: 'Paste the whole email first.' };
+  return run(async () => {
+    const found = await readApplicationEmail(user, body);
+    track(user.id, 'read email');
+    revalidatePath('/jobs/new');
+    if (!found) return { error: 'This does not look like an email about a job. You can still add the job by hand.' };
+    const name = plain(found.company);
+    const jobs = name ? await listJobs(user.id) : [];
+    const matches = jobs.filter((j) => plain(j.company) === name).slice(0, 10)
+      .map(({ id, company, title, status, closed }) => ({ id, company, title, status, closed }));
+    return { found, matches };
+  });
+}
+
+// ---------- Feedback ----------
+
+export async function sendFeedback(form) {
+  const user = await getUser();
+  const message = field(form, 'message', 2000);
+  const replyTo = field(form, 'reply_to', 200);
+  if (message.length < 5) return { error: 'Write a few words first.' };
+  if (replyTo && !isEmail(replyTo)) return { error: 'That email does not look right. Fix it or leave it empty.' };
+  if (!(await allow(`feedback:${user?.id ?? (await clientIp())}`, 5, 60)) || !(await allow('feedback-site', 200, 1440))) {
+    return { error: 'You sent a lot of feedback. Try again in an hour.' };
+  }
+  await query('insert into feedback (user_id, message, reply_to, page) values ($1, $2, $3, $4)', [
+    user && !user.is_guest ? user.id : null, message, replyTo, field(form, 'page', 100),
+  ]);
+  return { ok: 'Thank you. Your message was sent.' };
 }
 
 // ---------- Gmail ----------
@@ -475,6 +526,7 @@ export async function runAi(id, task) {
   if (!resume) return { error: 'Add your resume first.' };
   return run(async () => {
     await AI_TASKS[task](user, resume.body, job);
+    track(user.id, task);
     revalidatePath(`/jobs/${id}`);
     return { ok: true };
   });

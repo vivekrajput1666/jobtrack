@@ -26,8 +26,8 @@ export default function NewJob({ aiReady }) {
   return (
     <form ref={form} onSubmit={add.onSubmit} className="stack">
       <label className="field">
-        <span>Job post</span>
-        <textarea name="description" rows={9} value={post} onChange={(e) => setPost(e.target.value)} maxLength={LIMITS.description} placeholder="Paste the full text from LinkedIn, Naukri or the company site" />
+        <span>Job post (optional)</span>
+        <textarea name="description" rows={9} value={post} onChange={(e) => setPost(e.target.value)} maxLength={LIMITS.description} placeholder="Paste the full text from LinkedIn, Indeed or the company site" />
         <small>The AI needs this text to score your resume and write a cover letter.</small>
       </label>
       {aiReady && (

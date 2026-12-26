@@ -29,7 +29,7 @@ export function useAction(action) {
     event.preventDefault();
     run(new FormData(event.currentTarget));
   };
-  return { run, onSubmit, pending, result };
+  return { run, onSubmit, pending, result, reset: () => setResult(null) };
 }
 
 export function Message({ result }) {

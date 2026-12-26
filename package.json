@@ -2,13 +2,14 @@
   "name": "jobtrack",
   "version": "1.0.0",
   "private": true,
-  "description": "AI job application tracker for freshers",
+  "description": "AI job application tracker for students and fresh graduates",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test",
+    "stats": "node --env-file=.env.local scripts/stats.mjs",
     "reset-password": "node --env-file=.env.local scripts/reset-password.mjs"
   },
   "engines": {

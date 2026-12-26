@@ -7,14 +7,14 @@ import { JobEditor, JobEnd } from '@/components/JobEditor';
 import RouteLine from '@/components/RouteLine';
 import { aiReady, aiUsesLeft } from '@/lib/ai';
 import { requireUser } from '@/lib/auth';
-import { STOPS, TIME_ZONE } from '@/lib/config';
+import { STOPS } from '@/lib/config';
 import { getEvents, getJob, getResume } from '@/lib/jobs';
+import { timeZone } from '@/lib/time';
 
 export const metadata = { title: 'Job' };
 export const maxDuration = 60; // AI answers can take a while
 
 const eventName = (kind) => STOPS.find((s) => s.id === kind)?.label ?? kind[0].toUpperCase() + kind.slice(1);
-const eventDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE });
 
 export default async function JobPage({ params }) {
   const user = await requireUser();
@@ -23,6 +23,7 @@ export default async function JobPage({ params }) {
   if (!job) notFound();
   const [events, resume, left] = await Promise.all([getEvents(job.id), getResume(user.id), aiUsesLeft(user)]);
 
+  const eventDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: await timeZone() });
   // Results made before the resume or job post last changed may no longer be right.
   const changed = Math.max(...[job.post_changed_at, resume?.updated_at].map((d) => (d ? new Date(d).getTime() : 0)));
   const old = (result, at) => Boolean(result && at && new Date(at).getTime() < changed);
