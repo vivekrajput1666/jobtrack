@@ -1,6 +1,6 @@
 # Jobtrack
 
-AI job application tracker for students and fresh graduates worldwide. Live at https://jobtrack-rb6z.vercel.app. README.md has setup, deployment and settings.
+AI job application tracker for students and fresh graduates worldwide. Live at https://getjobtrack.vercel.app. README.md has setup, deployment and settings.
 
 ## Stack
 

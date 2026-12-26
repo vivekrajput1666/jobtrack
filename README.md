@@ -1,6 +1,6 @@
 # Jobtrack
 
-A free AI job application tracker for students and fresh graduates, anywhere in the world. Live at https://jobtrack-rb6z.vercel.app. Every application moves along a line: Saved, Applied, Interview, Offer.
+A free AI job application tracker for students and fresh graduates, anywhere in the world. Live at https://getjobtrack.vercel.app. Every application moves along a line: Saved, Applied, Interview, Offer.
 
 - Paste a job post and the AI fills in the company, title, location and salary
 - Resume match score, missing skills and a practical step for each
