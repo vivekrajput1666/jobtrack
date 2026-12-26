@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { DeleteAccount, DisconnectGmail, PasswordForm } from '@/components/AccountForms';
+import { DeleteAccount, DisconnectGmail, PasswordForm, ProfileForm, ResendVerify } from '@/components/AccountForms';
 import Header from '@/components/Header';
 import { requireUser } from '@/lib/auth';
 import { getGmail, gmailReady } from '@/lib/gmail';
+import { mailReady } from '@/lib/mail';
 
 export const metadata = { title: 'Account' };
 
@@ -20,7 +21,25 @@ export default async function Account({ searchParams }) {
       <Header user={user} />
       <main className="page form-page">
         <h1>Account</h1>
-        <p>{user.is_guest ? 'You are using the demo.' : `${user.name}, ${user.email}`}</p>
+        {user.is_guest ? <p>You are using the demo.</p> : (
+          <>
+            {mailReady() && !user.verified && (
+              <section className="panel">
+                <h2>Confirm your email</h2>
+                <p>We sent a link to {user.email}. Confirm it so you can reset your password if you forget it.</p>
+                <ResendVerify />
+              </section>
+            )}
+            <section className="panel"><h2>Your details</h2><ProfileForm name={user.name} email={user.email} /></section>
+          </>
+        )}
+        {!gmailReady() && gmail && (
+          <section className="panel" id="gmail">
+            <h2>Gmail</h2>
+            <p>Gmail is switched off for now, so your inbox is not being read. You can remove the saved connection to {gmail.address}.</p>
+            <DisconnectGmail />
+          </section>
+        )}
         {gmailReady() && !user.is_guest && (
           <section className="panel" id="gmail">
             <h2>Gmail</h2>
@@ -46,15 +65,18 @@ export default async function Account({ searchParams }) {
         )}
         <section className="panel">
           <h2>Your data</h2>
-          <p>Download all your jobs as a file that opens in Excel or Google Sheets.</p>
-          <a className="button second" href="/api/export" download>Download jobs (CSV)</a>
+          <p>Download your jobs for Excel or Google Sheets, or everything we store about you in one file.</p>
+          <div className="row">
+            <a className="button second" href="/api/export" download>Jobs (CSV)</a>
+            <a className="button second" href="/api/export?all=1" download>Everything (JSON)</a>
+          </div>
         </section>
         {user.is_guest ? (
           <p><Link href="/signup">Create a free account</Link> to keep your work.</p>
         ) : (
           <section className="panel"><h2>Change password</h2><PasswordForm /></section>
         )}
-        <section className="panel"><h2>Delete account</h2><DeleteAccount /></section>
+        <section className="panel"><h2>{user.is_guest ? 'Delete demo' : 'Delete account'}</h2><DeleteAccount isGuest={user.is_guest} /></section>
       </main>
     </>
   );

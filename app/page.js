@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { DemoButton } from '@/components/AccountForms';
 import Avatar from '@/components/Avatar';
+import Footer from '@/components/Footer';
 import { Logo } from '@/components/Header';
 import { Route } from '@/components/RouteLine';
 import { ThemeToggle } from '@/components/Theme';
@@ -98,7 +99,7 @@ export default async function Home() {
         </section>
       </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
-      <footer className="footer"><Link href="/privacy">Privacy</Link></footer>
+      <Footer />
     </>
   );
 }

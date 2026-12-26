@@ -265,7 +265,7 @@ textarea { resize: vertical; }
 .does h2 { font-size: clamp(1.375rem, 2.4vw, 1.75rem); letter-spacing: -0.025em; }
 .does p { color: var(--soft); max-width: 50ch; }
 .does-match > div:first-child { display: grid; gap: 0.6rem; }
-.footer { max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; }
+.footer { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; }
 
 @media (max-width: 900px) {
   .hero, .columns, .steps, .does > div { grid-template-columns: minmax(0, 1fr); }

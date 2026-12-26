@@ -10,9 +10,31 @@ function cell(value) {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-export async function GET() {
+// Everything stored about the person, so they can take it with them.
+async function everything(user) {
+  const id = [user.id];
+  const [jobs, resume, events] = await Promise.all([
+    query(
+      `select company, title, location, salary, url, description, notes, status, closed, applied_on::text, follow_up_on::text,
+         match, cover_letter, questions, created_at, updated_at from jobs where user_id = $1 order by created_at`, id),
+    query('select body, updated_at from resumes where user_id = $1', id),
+    query('select j.company, e.kind, e.detail, e.created_at from events e join jobs j on j.id = e.job_id where j.user_id = $1 order by e.id', id),
+  ]);
+  return { account: { name: user.name, email: user.email }, resume: resume[0] ?? null, jobs, history: events };
+}
+
+export async function GET(request) {
   const user = await getUser();
   if (!user) return new Response('Log in first.', { status: 401 });
+  if (new URL(request.url).searchParams.has('all')) {
+    return new Response(JSON.stringify(await everything(user), null, 2), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="my-jobtrack-data.json"',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
   const rows = await query(
     `select company, title, location, salary, status, closed, applied_on::text, follow_up_on::text,
        match->>'score' as match_score, url, notes from jobs where user_id = $1 order by created_at`,

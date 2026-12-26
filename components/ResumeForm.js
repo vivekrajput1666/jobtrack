@@ -37,7 +37,7 @@ export default function ResumeForm({ saved }) {
         <textarea name="body" rows={20} value={body} onChange={(e) => setBody(e.target.value)} maxLength={LIMITS.resume} placeholder="Or paste your resume here" />
       </label>
       <p className="hint">
-        The AI tools send this text to Google Gemini. Emails and Indian phone numbers are removed first. On Google&apos;s free plan,
+        The AI tools send this text to Google Gemini. Email addresses and phone numbers are removed first. On Google&apos;s free plan,
         Google may use the text to improve its products, so leave out anything private, such as your home address.
       </p>
       <Message result={save.result} />

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/auth';
-import { connectGmail } from '@/lib/gmail';
+import { connectGmail, gmailReady } from '@/lib/gmail';
 import { STATE_COOKIE, originOf } from '@/lib/origin';
 
 export async function GET(request) {
@@ -14,6 +14,7 @@ export async function GET(request) {
 
   const user = await getUser();
   if (!user || user.is_guest) return go('/login');
+  if (!gmailReady()) return go('/account');
   const expected = request.cookies.get(STATE_COOKIE)?.value;
   if (!expected || params.get('state') !== expected) return go('/account?gmail=failed#gmail');
   if (params.get('error') || !params.get('code')) return go('/account?gmail=denied#gmail');

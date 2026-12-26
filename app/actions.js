@@ -2,13 +2,17 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { allow, checkPassword, clientIp, endSession, getUser, hashPassword, requireUser, startSession } from '@/lib/auth';
+import { after } from 'next/server';
+import {
+  allow, checkPassword, cleanUp, clientIp, endSession, forgive, getUser, hashPassword, newEmailToken, requireUser, startSession, useEmailToken as takeEmailToken,
+} from '@/lib/auth';
 import { AiError, aiUsesLeft, extractJob, interviewQuestions, matchResume, writeCoverLetter } from '@/lib/ai';
 import { FOLLOW_UP_DAYS, LIMITS, STOP_IDS, addDays, today } from '@/lib/config';
 import { one, query, transaction } from '@/lib/db';
-import { GmailError, disconnectGmail, getGmail } from '@/lib/gmail';
+import { GmailError, disconnectGmail, getGmail, gmailReady } from '@/lib/gmail';
 import { checkInbox } from '@/lib/inbox';
 import { getJob, getResume } from '@/lib/jobs';
+import { mailReady, sendReset, sendVerify } from '@/lib/mail';
 import { SAMPLE_RESUME, sampleJobs } from '@/lib/sample';
 import { clean, validDate } from '@/lib/text';
 
@@ -17,6 +21,16 @@ import { clean, validDate } from '@/lib/text';
 
 const field = (form, name, max = 200) => clean(form.get(name), max);
 const TOO_MANY = { error: 'Too many tries. Wait 15 minutes and try again.' };
+const isEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const badPassword = (password) => password.length < 8 || password.length > 200;
+// Stops a script from filling the database through one account. No person gets near it.
+const tooFast = async (user) => !(await allow(`edit:${user.id}`, 300, 15));
+const SLOW_DOWN = { error: 'That is a lot of changes at once. Wait a few minutes and try again.' };
+
+async function sendVerifyLink(userId, email) {
+  if (!mailReady() || !(await allow('mail-site', 250, 1440))) return;
+  await sendVerify(email, await newEmailToken(userId, 'verify', 72));
+}
 
 // ---------- Accounts ----------
 
@@ -25,9 +39,10 @@ export async function signUp(form) {
   const email = field(form, 'email', 200).toLowerCase();
   const password = String(form.get('password') ?? '');
   if (!name) return { error: 'Enter your name.' };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' };
-  if (password.length < 8 || password.length > 200) return { error: 'Use a password with at least 8 characters.' };
-  if (!(await allow(`signup:${await clientIp()}`, 10, 60))) return TOO_MANY;
+  if (!isEmail(email)) return { error: 'Enter a valid email address.' };
+  if (badPassword(password)) return { error: 'Use a password with at least 8 characters.' };
+  // Roomy, because a whole college can share one address.
+  if (!(await allow(`signup:${await clientIp()}`, 40, 60))) return { error: 'Many accounts were just created from this network. Try again in an hour.' };
 
   const hash = await hashPassword(password);
   const guest = await getUser();
@@ -50,6 +65,10 @@ export async function signUp(form) {
     throw err;
   }
   await startSession(id);
+  after(async () => {
+    await sendVerifyLink(id, email);
+    await cleanUp();
+  });
   redirect('/jobs');
 }
 
@@ -57,10 +76,14 @@ export async function logIn(form) {
   const email = field(form, 'email', 200).toLowerCase();
   const password = String(form.get('password') ?? '').slice(0, 200);
   const ip = await clientIp();
-  if (!(await allow(`login:${ip}`, 30, 15)) || !(await allow(`login:${ip}:${email}`, 8, 15))) return TOO_MANY;
+  // Per network, per person on that network, and per account from anywhere.
+  const mine = `login:${ip}:${email}`;
+  if (!(await allow(`login:${ip}`, 150, 15)) || !(await allow(mine, 8, 15)) || !(await allow(`login-any:${email}`, 60, 60))) return TOO_MANY;
 
   const user = await one('select id, password_hash from users where email = $1', [email]);
   if (!(await checkPassword(password, user?.password_hash))) return { error: 'Email or password is wrong.' };
+  await forgive(mine); // only wrong passwords should add up
+  after(cleanUp);
   const guest = await getUser();
   await endSession();
   if (guest?.is_guest) await moveDemoWork(guest.id, user.id);
@@ -93,12 +116,9 @@ export async function logOut() {
 
 export async function startDemo() {
   if (await getUser()) redirect('/jobs');
-  if (!(await allow(`demo:${await clientIp()}`, 5, 60))) return { error: 'Too many demos from here. Create a free account instead.' };
+  if (!(await allow(`demo:${await clientIp()}`, 30, 60))) return { error: 'Too many demos from here. Create a free account instead.' };
 
-  await query("delete from users where is_guest and created_at < now() - interval '7 days'");
-  await query('delete from sessions where expires_at < now()');
-  await query("delete from rate_limits where resets_at < now() - interval '1 day'");
-
+  after(cleanUp);
   const id = await transaction(async (db) => {
     const user = (await db.query("insert into users (name, is_guest) values ('Aarav Demo', true) returning id")).rows[0];
     await db.query('insert into resumes (user_id, body) values ($1, $2)', [user.id, SAMPLE_RESUME]);
@@ -123,22 +143,99 @@ export async function changePassword(form) {
   if (user.is_guest) return { error: 'Create an account first.' };
   if (!(await allow(`password:${user.id}`, 8, 15))) return TOO_MANY;
   const next = String(form.get('next') ?? '');
-  if (next.length < 8 || next.length > 200) return { error: 'Use a new password with at least 8 characters.' };
-  const row = await one('select password_hash from users where id = $1', [user.id]);
-  if (!(await checkPassword(String(form.get('current') ?? '').slice(0, 200), row.password_hash))) {
-    return { error: 'Your current password is wrong.' };
-  }
+  if (badPassword(next)) return { error: 'Use a new password with at least 8 characters.' };
+  if (!(await passwordIs(user, form.get('current')))) return { error: 'Your current password is wrong.' };
   await query('update users set password_hash = $2 where id = $1', [user.id, await hashPassword(next)]);
+  await query('delete from email_tokens where user_id = $1', [user.id]);
   await query('delete from sessions where user_id = $1', [user.id]); // logs out other devices
   await startSession(user.id);
   return { ok: 'Password changed. Other devices are logged out.' };
 }
 
-export async function deleteAccount() {
+export async function saveProfile(form) {
   const user = await requireUser();
+  if (user.is_guest) return { error: 'Create an account first.' };
+  const name = field(form, 'name', 80);
+  const email = field(form, 'email', 200).toLowerCase();
+  if (!name) return { error: 'Enter your name.' };
+  if (!isEmail(email)) return { error: 'Enter a valid email address.' };
+  if (email === user.email) {
+    await query('update users set name = $2 where id = $1', [user.id, name]);
+  } else {
+    // The email is the key to the account, so changing it needs the password.
+    if (!(await allow(`password:${user.id}`, 8, 15))) return TOO_MANY;
+    if (!(await passwordIs(user, form.get('current')))) return { error: 'To change your email, enter your current password.' };
+    try {
+      await query('update users set name = $2, email = $3, email_verified_at = null where id = $1', [user.id, name, email]);
+    } catch (err) {
+      if (err.code === '23505') return { error: 'Another account uses that email.' };
+      throw err;
+    }
+    await query('delete from email_tokens where user_id = $1', [user.id]);
+    after(() => sendVerifyLink(user.id, email));
+  }
+  revalidatePath('/account');
+  return { ok: 'Saved.' };
+}
+
+async function passwordIs(user, password) {
+  const row = await one('select password_hash from users where id = $1', [user.id]);
+  return checkPassword(String(password ?? '').slice(0, 200), row?.password_hash);
+}
+
+export async function resendVerify() {
+  const user = await requireUser();
+  if (user.is_guest || user.verified) return { ok: 'Your email is already confirmed.' };
+  if (!(await allow(`verify:${user.id}`, 3, 60))) return { error: 'We just sent a few. Check your spam folder, or try again in an hour.' };
+  await sendVerifyLink(user.id, user.email);
+  return { ok: 'Sent. Check your inbox and spam folder.' };
+}
+
+export async function verifyEmail(token) {
+  if (!(await allow(`token:${await clientIp()}`, 60, 15))) return TOO_MANY;
+  const id = await takeEmailToken(token, 'verify');
+  if (!id) return { error: 'This link was already used or is too old. Send a new one from the Account page.' };
+  await query('update users set email_verified_at = now() where id = $1', [id]);
+  return { ok: 'Your email is confirmed.' };
+}
+
+export async function forgotPassword(form) {
+  const email = field(form, 'email', 200).toLowerCase();
+  if (!isEmail(email)) return { error: 'Enter a valid email address.' };
+  if (!mailReady()) return { error: 'Password reset by email is not switched on yet.' };
+  if (!(await allow(`forgot:${await clientIp()}`, 20, 60))) return TOO_MANY;
+  // Sent after the answer, and the answer is always the same, so nobody can use this to find out who has an account.
+  after(async () => {
+    if (!(await allow(`forgot-mail:${email}`, 3, 60))) return;
+    const user = await one('select id from users where email = $1 and not is_guest', [email]);
+    if (user && (await allow('mail-site', 250, 1440))) await sendReset(email, await newEmailToken(user.id, 'reset', 1));
+  });
+  return { ok: 'If that email has an account, a link is on its way. Check your spam folder too.' };
+}
+
+export async function resetPassword(token, form) {
+  const password = String(form.get('password') ?? '');
+  if (badPassword(password)) return { error: 'Use a password with at least 8 characters.' };
+  if (!(await allow(`token:${await clientIp()}`, 60, 15))) return TOO_MANY;
+  const id = await takeEmailToken(token, 'reset');
+  if (!id) return { error: 'This link was already used or is too old. Ask for a new one.' };
+  // Opening the link also proves that the email is theirs.
+  await query('update users set password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) where id = $1', [id, await hashPassword(password)]);
+  await query('delete from sessions where user_id = $1', [id]);
   await endSession();
+  await startSession(id);
+  redirect('/jobs');
+}
+
+export async function deleteAccount(form) {
+  const user = await requireUser();
+  if (!user.is_guest) {
+    if (!(await allow(`password:${user.id}`, 8, 15))) return TOO_MANY;
+    if (!(await passwordIs(user, form?.get?.('current')))) return { error: 'That password is wrong, so nothing was deleted.' };
+  }
   await disconnectGmail(user.id); // also cancels the access at Google
-  await query('delete from users where id = $1', [user.id]); // jobs, resume and history go with it
+  await query('delete from users where id = $1', [user.id]); // jobs, resume, history and logins go with it
+  await endSession();
   redirect('/');
 }
 
@@ -169,6 +266,7 @@ function readJob(form) {
 
 export async function addJob(form) {
   const user = await requireUser();
+  if (await tooFast(user)) return SLOW_DOWN;
   const { job, error } = readJob(form);
   if (error) return { error };
   const status = STOP_IDS.includes(form.get('status')) ? form.get('status') : 'saved';
@@ -218,6 +316,7 @@ export async function moveJob(id, status) {
   const job = await getJob(user.id, id);
   if (!job) return { error: 'This job no longer exists.' };
   if (!STOP_IDS.includes(status)) return { error: 'Unknown stop.' };
+  if (await tooFast(user)) return SLOW_DOWN;
   if (job.status === status && !job.closed) return { ok: true };
 
   const day = today();
@@ -245,6 +344,7 @@ export async function closeJob(id, closed) {
   const job = await getJob(user.id, id);
   if (!job) return { error: 'This job no longer exists.' };
   if (job.closed === Boolean(closed)) return { ok: true };
+  if (await tooFast(user)) return SLOW_DOWN;
   await transaction(async (db) => {
     await db.query('update jobs set closed = $3, updated_at = now() where user_id = $1 and id = $2', [user.id, id, Boolean(closed)]);
     await db.query('insert into events (job_id, kind) values ($1, $2)', [id, closed ? 'closed' : 'reopened']);
@@ -258,6 +358,7 @@ export async function followedUp(id) {
   const user = await requireUser();
   const job = await getJob(user.id, id);
   if (!job) return { error: 'This job no longer exists.' };
+  if (await tooFast(user)) return SLOW_DOWN;
   const next = addDays(today(), FOLLOW_UP_DAYS);
   await query('update jobs set follow_up_on = $3 where user_id = $1 and id = $2', [user.id, id, next]);
   await query("insert into events (job_id, kind) values ($1, 'followed up')", [id]);
@@ -290,7 +391,8 @@ export async function saveResume(form) {
 }
 
 export async function readPdf(form) {
-  await requireUser();
+  const user = await requireUser();
+  if (!(await allow(`pdf:${user.id}`, 15, 15))) return { error: 'You uploaded many files. Wait 15 minutes, or paste the text instead.' };
   const file = form.get('file');
   if (!(file instanceof File) || !file.size) return { error: 'Choose a PDF file.' };
   if (file.size > LIMITS.pdfBytes) return { error: 'That file is over 3.5 MB. Export a smaller PDF or paste the text.' };
@@ -332,6 +434,7 @@ export async function fillFromPost(description) {
 
 export async function checkEmail() {
   const user = await requireUser();
+  if (!gmailReady()) return { error: 'Gmail is switched off for now.' };
   if (!(await getGmail(user.id))) return { error: 'Connect Gmail on the Account page first.' };
   if (!(await allow(`inbox:${user.id}`, 40, 1440))) return { error: 'Your inbox was checked many times today. Try again tomorrow.' };
   const answer = await run(() => checkInbox(user));
