@@ -118,6 +118,7 @@ textarea { resize: vertical; }
 .message { font-weight: 600; }
 .bad { color: var(--red); }
 .bad a { color: inherit; }
+.warn { padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--warn-tint); color: var(--warn-text); }
 .good { color: var(--green); }
 
 .header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.25rem 1.75rem; padding: 0.6rem max(clamp(1rem, 4vw, 2rem), (100vw - 72rem) / 2 + 2rem); background: var(--page); border-bottom: 1px solid var(--line); }
@@ -184,7 +185,7 @@ textarea { resize: vertical; }
 .due li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; padding: 0.7rem 0; }
 .due li + li { border-top: 1px solid var(--due-rule); }
 .due li:last-child { padding-bottom: 0; }
-.due li div { display: grid; line-height: 1.4; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.due li div { display: grid; line-height: 1.4; flex: 1 1 8rem; min-width: 0; overflow-wrap: break-word; }
 .due a { color: var(--ink); font-weight: 650; text-decoration: none; }
 .due a:hover { text-decoration: underline; }
 .due li div span { color: var(--warn-text); font-size: 0.9375rem; }
@@ -274,7 +275,7 @@ textarea { resize: vertical; }
   .facts { display: flex; align-items: center; gap: 0.75rem; }
 }
 @media (max-width: 560px) {
-  .header { position: static; flex-wrap: wrap; }
+  .header { position: static; flex-wrap: wrap; column-gap: 0.75rem; }
   .header nav:not(:last-child) { order: 3; width: 100%; }
   .header nav:not(:last-child) a { flex: 1; justify-content: center; }
   .jobs > li { padding: 1.1rem 1rem; }
@@ -284,6 +285,17 @@ textarea { resize: vertical; }
   .tools input { width: 100%; }
   .match dl div { grid-template-columns: 1fr; }
   .match .score { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 400px) {
+  .route button, .route .still { font-size: 0.8125rem; }
+  .route .stop { padding-inline: 0.35rem; }
+  .preview, .preview > li { padding-inline: 0.75rem; }
+}
+.bone { height: 9rem; border-radius: 16px; background: var(--wash); border: 1px solid var(--line); }
+.bone.short { height: 2.25rem; width: 12rem; border-radius: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bone { animation: pulse 1.4s ease-in-out infinite alternate; }
+  @keyframes pulse { to { opacity: 0.45; } }
 }
 @media (prefers-reduced-motion: no-preference) { .route .dot, .route .stop, .route li::before { transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s; } }
 

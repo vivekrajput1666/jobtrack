@@ -14,6 +14,7 @@ export default async function LogIn() {
     <main className="door">
       <div className="title"><Logo /><ThemeToggle /></div>
       <h1>Log in</h1>
+      {user && <p>Jobs you added in the demo come with you. The made-up ones are removed.</p>}
       <div className="panel"><LogInForm /></div>
       <p>New here? <Link href="/signup">Create a free account</Link></p>
     </main>

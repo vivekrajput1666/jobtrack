@@ -77,7 +77,7 @@ export default function JobList({ jobs, today }) {
                 <div className="facts">
                   {job.closed && <span>Closed</span>}
                   {job.score !== null && <span className="pill"><b>{job.score}%</b> match</span>}
-                  {job.applied_on && <span>Applied {showDate(job.applied_on)}</span>}
+                  {job.applied_on && job.status !== 'saved' && <span>Applied {showDate(job.applied_on)}</span>}
                 </div>
               </li>
             ))}

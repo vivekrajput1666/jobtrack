@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addJob, fillFromPost } from '@/app/actions';
 import { LIMITS, STOPS } from '@/lib/config';
 import JobFields from './JobFields';
@@ -7,12 +7,24 @@ import { useAction, Message } from './useAction';
 
 export default function NewJob({ aiReady }) {
   const [post, setPost] = useState('');
-  const fill = useAction(fillFromPost);
+  const form = useRef(null);
+  const filled = useRef({});
+  // Puts the AI's answer in the form. Anything the person typed themselves stays as it is.
+  const fill = useAction(async (text) => {
+    const answer = await fillFromPost(text);
+    for (const [name, value] of Object.entries(answer.job ?? {})) {
+      const input = form.current?.elements[name];
+      if (!input || !value || (input.value && input.value !== filled.current[name])) continue;
+      input.value = value;
+      filled.current[name] = value;
+    }
+    return answer;
+  });
   const add = useAction(addJob);
   const found = fill.result?.job;
 
   return (
-    <form onSubmit={add.onSubmit} className="stack">
+    <form ref={form} onSubmit={add.onSubmit} className="stack">
       <label className="field">
         <span>Job post</span>
         <textarea name="description" rows={9} value={post} onChange={(e) => setPost(e.target.value)} maxLength={LIMITS.description} placeholder="Paste the full text from LinkedIn, Naukri or the company site" />
@@ -26,8 +38,7 @@ export default function NewJob({ aiReady }) {
           <Message result={found ? { ok: 'Filled in. Check the details below.' } : fill.result} />
         </div>
       )}
-      {/* A new key resets the fields to what the AI found. */}
-      <JobFields key={found ? JSON.stringify(found) : 'empty'} job={found ?? undefined} />
+      <JobFields />
       <label className="field narrow">
         <span>Where is it now?</span>
         <select name="status" defaultValue="saved">

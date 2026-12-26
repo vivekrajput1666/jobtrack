@@ -9,8 +9,7 @@ export function JobEditor({ job }) {
   const { onSubmit, pending, result } = useAction(saveJob.bind(null, job.id));
   return (
     <form onSubmit={onSubmit} className="stack">
-      {/* Moving along the line can set these dates, so refresh the fields when they change. */}
-      <JobFields key={`${job.applied_on}|${job.follow_up_on}`} job={job} />
+      <JobFields job={job} />
       <label className="field">
         <span>Job description</span>
         <textarea name="description" rows={10} defaultValue={job.description} maxLength={LIMITS.description} />

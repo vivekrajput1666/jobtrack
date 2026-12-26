@@ -14,7 +14,11 @@ export function useAction(action) {
         answer = await action(...args);
       } catch (err) {
         if (err?.digest?.startsWith?.('NEXT_')) throw err; // a redirect, not a failure
-        answer = { error: 'Could not reach the server. Check your connection and try again.' };
+        answer = {
+          error: navigator.onLine
+            ? 'Something went wrong on our side. Nothing was changed, so try again in a minute.'
+            : 'You are offline. Check your connection and try again.',
+        };
       }
       startTransition(() => setResult(answer ?? null));
     });

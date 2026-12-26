@@ -10,11 +10,12 @@ import { GmailError, disconnectGmail, getGmail } from '@/lib/gmail';
 import { checkInbox } from '@/lib/inbox';
 import { getJob, getResume } from '@/lib/jobs';
 import { SAMPLE_RESUME, sampleJobs } from '@/lib/sample';
+import { clean, validDate } from '@/lib/text';
 
 // Every function here can be called by anyone over the network, so each one
 // checks the login and the input itself. Problems come back as { error }.
 
-const field = (form, name, max = 200) => String(form.get(name) ?? '').replace(/\u0000/g, '').trim().slice(0, max);
+const field = (form, name, max = 200) => clean(form.get(name), max);
 const TOO_MANY = { error: 'Too many tries. Wait 15 minutes and try again.' };
 
 // ---------- Accounts ----------
@@ -60,9 +61,29 @@ export async function logIn(form) {
 
   const user = await one('select id, password_hash from users where email = $1', [email]);
   if (!(await checkPassword(password, user?.password_hash))) return { error: 'Email or password is wrong.' };
+  const guest = await getUser();
   await endSession();
+  if (guest?.is_guest) await moveDemoWork(guest.id, user.id);
   await startSession(user.id);
   redirect('/jobs');
+}
+
+// Someone who tried the demo and then logs in keeps the jobs they added there.
+async function moveDemoWork(guestId, userId) {
+  await transaction(async (db) => {
+    await db.query(
+      `update jobs set user_id = $2 where id in (
+         select id from jobs where user_id = $1 and not is_sample order by created_at
+         limit greatest(0, $3::int - (select count(*)::int from jobs where user_id = $2)))`,
+      [guestId, userId, LIMITS.jobsPerUser],
+    );
+    await db.query(
+      `insert into resumes (user_id, body) select $2, body from resumes where user_id = $1 and body <> $3
+       on conflict (user_id) do nothing`,
+      [guestId, userId, SAMPLE_RESUME],
+    );
+    await db.query('delete from users where id = $1 and is_guest', [guestId]);
+  });
 }
 
 export async function logOut() {
@@ -141,9 +162,7 @@ function readJob(form) {
   // Only web links: anything like "javascript:" must never reach the page.
   if (job.url && !URL.canParse(job.url)) return { error: 'The link does not look right. Copy it again from the job page.' };
   for (const d of [job.applied_on, job.follow_up_on]) {
-    if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0, 10) !== d)) {
-      return { error: 'Check the dates.' };
-    }
+    if (d && !validDate(d)) return { error: 'One of the dates is not a real day. Check both dates.' };
   }
   return { job };
 }
@@ -185,7 +204,8 @@ export async function saveJob(id, form) {
   const changed = job.description !== old.description;
   await query(
     `update jobs set company=$3, title=$4, location=$5, salary=$6, url=$7, description=$8, notes=$9, applied_on=$10, follow_up_on=$11,
-       match = case when $12::boolean then null else match end, updated_at = now()
+       match = case when $12::boolean then null else match end,
+       post_changed_at = case when $12::boolean then now() else post_changed_at end, updated_at = now()
      where user_id = $1 and id = $2`,
     [user.id, id, job.company, job.title, job.location, job.salary, job.url, job.description, job.notes, job.applied_on, job.follow_up_on, changed],
   );
@@ -200,12 +220,19 @@ export async function moveJob(id, status) {
   if (!STOP_IDS.includes(status)) return { error: 'Unknown stop.' };
   if (job.status === status && !job.closed) return { ok: true };
 
-  const firstApply = status !== 'saved' && !job.applied_on;
+  const day = today();
+  const followUp = addDays(day, FOLLOW_UP_DAYS);
+  // Moving back to Saved drops the automatic reminder, and leaving Saved again sets a new one.
+  // A date the person chose stays.
+  const back = status === 'saved';
+  const leaving = job.status === 'saved' && !back;
   await transaction(async (db) => {
     await db.query(
       `update jobs set status = $3, closed = false, applied_on = coalesce(applied_on, $4::date),
-         follow_up_on = coalesce(follow_up_on, $5::date), updated_at = now() where user_id = $1 and id = $2`,
-      [user.id, id, status, firstApply ? today() : null, firstApply ? addDays(today(), FOLLOW_UP_DAYS) : null],
+         follow_up_on = case when $6::boolean and follow_up_on = applied_on + $7::int then null
+           else coalesce(follow_up_on, $5::date) end,
+         updated_at = now() where user_id = $1 and id = $2`,
+      [user.id, id, status, back ? null : day, leaving ? followUp : null, back, FOLLOW_UP_DAYS],
     );
     await db.query('insert into events (job_id, kind) values ($1, $2)', [id, status]);
   });
@@ -254,7 +281,8 @@ export async function saveResume(form) {
   if (body.length < 100) return { error: 'That is too short to compare with a job. Paste your full resume.' };
   await query(
     `insert into resumes (user_id, body) values ($1, $2)
-     on conflict (user_id) do update set body = excluded.body, updated_at = now()`,
+     on conflict (user_id) do update set body = excluded.body, updated_at = now()
+     where resumes.body <> excluded.body`,
     [user.id, body],
   );
   revalidatePath('/jobs', 'layout');
@@ -295,7 +323,7 @@ async function run(fn) {
 
 export async function fillFromPost(description) {
   const user = await requireUser();
-  const post = String(description ?? '').trim().slice(0, LIMITS.description);
+  const post = clean(description, LIMITS.description);
   if (post.length < 40) return { error: 'Paste the full job post first.' };
   return run(async () => ({ job: await extractJob(user, post), left: await aiUsesLeft(user) }));
 }
@@ -322,15 +350,15 @@ export async function removeGmail() {
 const AI_TASKS = {
   match: async (user, resume, job) => {
     const match = await matchResume(user, resume, job);
-    await query('update jobs set match = $3::jsonb where user_id = $1 and id = $2', [user.id, job.id, JSON.stringify(match)]);
+    await query('update jobs set match = $3::jsonb, match_at = now() where user_id = $1 and id = $2', [user.id, job.id, JSON.stringify(match)]);
   },
   letter: async (user, resume, job) => {
     const letter = await writeCoverLetter(user, resume, job);
-    await query('update jobs set cover_letter = $3 where user_id = $1 and id = $2', [user.id, job.id, letter]);
+    await query('update jobs set cover_letter = $3, letter_at = now() where user_id = $1 and id = $2', [user.id, job.id, letter]);
   },
   questions: async (user, resume, job) => {
     const questions = await interviewQuestions(user, resume, job);
-    await query('update jobs set questions = $3::jsonb where user_id = $1 and id = $2', [user.id, job.id, JSON.stringify(questions)]);
+    await query('update jobs set questions = $3::jsonb, questions_at = now() where user_id = $1 and id = $2', [user.id, job.id, JSON.stringify(questions)]);
   },
 };
 
@@ -353,7 +381,7 @@ export async function saveLetter(id, letter) {
   const user = await requireUser();
   const job = await getJob(user.id, id);
   if (!job) return { error: 'This job no longer exists.' };
-  const body = String(letter ?? '').replace(/\u0000/g, '').slice(0, LIMITS.coverLetter);
+  const body = String(letter ?? '').replace(/\u0000/g, '').slice(0, LIMITS.coverLetter).toWellFormed();
   await query('update jobs set cover_letter = $3 where user_id = $1 and id = $2', [user.id, id, body]);
   revalidatePath(`/jobs/${id}`);
   return { ok: 'Letter saved.' };

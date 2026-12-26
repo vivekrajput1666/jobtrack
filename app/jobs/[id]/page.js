@@ -23,6 +23,15 @@ export default async function JobPage({ params }) {
   if (!job) notFound();
   const [events, resume, left] = await Promise.all([getEvents(job.id), getResume(user.id), aiUsesLeft(user)]);
 
+  // Results made before the resume or job post last changed may no longer be right.
+  const changed = Math.max(...[job.post_changed_at, resume?.updated_at].map((d) => (d ? new Date(d).getTime() : 0)));
+  const old = (result, at) => Boolean(result && at && new Date(at).getTime() < changed);
+  const stale = {
+    match: old(job.match, job.match_at),
+    letter: old(job.cover_letter, job.letter_at),
+    questions: old(job.questions, job.questions_at),
+  };
+
   return (
     <>
       <Header user={user} />
@@ -40,7 +49,7 @@ export default async function JobPage({ params }) {
           <RouteLine job={job} />
           <JobEnd job={job} />
         </div>
-        <AiPanel job={job} aiReady={aiReady()} hasResume={Boolean(resume)} left={left} />
+        <AiPanel job={job} aiReady={aiReady()} hasResume={Boolean(resume)} left={left} stale={stale} />
         <div className="columns">
           <section className="panel"><h2>Details</h2><JobEditor job={job} /></section>
           <section className="panel">
