@@ -10,7 +10,7 @@ function RunButton({ jobId, task, label, again, done, blocked }) {
   return (
     <div className="row">
       <button type="button" className={done ? 'second' : ''} disabled={pending || blocked} onClick={() => run(jobId, task)}>
-        {pending ? 'Working, about 20 seconds' : done ? again : label}
+        {pending ? 'Working, up to a minute' : done ? again : label}
       </button>
       <Message result={result} />
     </div>

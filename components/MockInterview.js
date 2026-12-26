@@ -17,7 +17,7 @@ function Start({ jobId, problem, left, label }) {
     <div className="stack tight">
       {problem && <p className="message bad">{PROBLEMS[problem]}</p>}
       <div className="row">
-        <button type="button" disabled={pending || problem || left === 0} onClick={() => run(jobId)}>{pending ? 'Preparing, about 20 seconds' : label}</button>
+        <button type="button" disabled={pending || problem || left === 0} onClick={() => run(jobId)}>{pending ? 'Preparing, up to a minute' : label}</button>
         <Message result={result} />
       </div>
       <p className="hint">{left === 0 ? 'No AI uses left today. Come back tomorrow.' : `A full interview takes 2 AI uses. You have ${left} left today.`}</p>
@@ -59,7 +59,7 @@ function Questions({ interview, left }) {
       <div className="row">
         {at < total - 1 && <button type="button" disabled={busy} onClick={() => save.run(at + 1)}>{save.pending ? 'Saving' : 'Next question'}</button>}
         {at === total - 1 && (
-          <button type="button" disabled={busy || empty === total || left === 0} onClick={() => finish.run()}>{finish.pending ? 'Scoring, about 20 seconds' : 'Finish and get my score'}</button>
+          <button type="button" disabled={busy || empty === total || left === 0} onClick={() => finish.run()}>{finish.pending ? 'Scoring, up to a minute' : 'Finish and get my score'}</button>
         )}
         {at > 0 && <button type="button" className="second" disabled={busy} onClick={() => save.run(at - 1)}>Back</button>}
       </div>
