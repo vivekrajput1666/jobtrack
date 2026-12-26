@@ -19,15 +19,10 @@ export const metadata = {
   openGraph: { title: TITLE, description: DESCRIPTION, siteName: APP_NAME, type: 'website', locale: 'en' },
   twitter: { card: 'summary_large_image' },
 };
-export const viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#121019' },
-  ],
-};
+export const viewport = { themeColor: '#ffffff' };
 
 // Runs before the first paint, so a dark page never flashes white. Same rule as components/Theme.js.
-const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()`;
+const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||'light'})()`;
 
 export default function RootLayout({ children }) {
   return (

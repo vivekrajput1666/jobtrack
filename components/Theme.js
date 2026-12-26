@@ -1,27 +1,20 @@
 'use client';
 import { useLayoutEffect } from 'react';
 
-const DARK = '(prefers-color-scheme: dark)';
-
-// The saved choice wins. Without one, the site follows the device.
+// Light, until the person picks dark. The device setting is ignored on purpose.
 function applyTheme() {
   let saved = null;
   try { saved = localStorage.getItem('theme'); } catch {}
-  document.documentElement.dataset.theme = saved || (matchMedia(DARK).matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = saved || 'light';
 }
 
 // Lives in the root layout. The inline script there sets the theme before the first paint;
-// this keeps it right when the device setting or another tab changes it.
+// this keeps it right when another tab changes it.
 export function ThemeSync() {
   useLayoutEffect(() => {
     applyTheme();
-    const device = matchMedia(DARK);
-    device.addEventListener('change', applyTheme);
     window.addEventListener('storage', applyTheme);
-    return () => {
-      device.removeEventListener('change', applyTheme);
-      window.removeEventListener('storage', applyTheme);
-    };
+    return () => window.removeEventListener('storage', applyTheme);
   }, []);
   return null;
 }
